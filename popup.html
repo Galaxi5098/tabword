@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TabWord</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Variables ── */
+    :root {
+      --bg: #0d0d0f;
+      --surface: #16161a;
+      --border: #2a2a32;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --correct: #4ade80;
+      --correct-bg: #14532d;
+      --present: #facc15;
+      --present-bg: #713f12;
+      --absent: #3f3f4a;
+      --absent-text: #6b6b80;
+      --accent: #818cf8;
+      --tile-size: 52px;
+      --gap: 5px;
+      --radius: 4px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 400px;
+      height: 580px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+      padding: 0 16px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: calc(100% + 32px);
+      padding: 14px 18px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 22px;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+
+    .tag {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--accent);
+      text-transform: uppercase;
+      background: rgba(129,140,248,0.1);
+      border: 1px solid rgba(129,140,248,0.25);
+      padding: 2px 6px;
+      border-radius: 20px;
+    }
+
+    #site-label {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Message Toast ── */
+    #message {
+      position: absolute;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--text);
+      color: var(--bg);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      z-index: 100;
+      white-space: nowrap;
+      transition: opacity 0.2s;
+    }
+
+    #message.hidden { opacity: 0; pointer-events: none; }
+
+    /* ── Grid ── */
+    #grid {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+      padding: 18px 0 14px;
+    }
+
+    .row {
+      display: flex;
+      gap: var(--gap);
+    }
+
+    .row.shake {
+      animation: shake 0.4s ease;
+    }
+
+    .tile {
+      width: var(--tile-size);
+      height: var(--tile-size);
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 20px;
+      border-radius: var(--radius);
+      transition: border-color 0.1s;
+      position: relative;
+    }
+
+    .tile[data-state="tbd"] {
+      border-color: var(--muted);
+    }
+
+    .tile[data-state="correct"] {
+      background: var(--correct-bg);
+      border-color: var(--correct);
+      color: var(--correct);
+    }
+
+    .tile[data-state="present"] {
+      background: var(--present-bg);
+      border-color: var(--present);
+      color: var(--present);
+    }
+
+    .tile[data-state="absent"] {
+      background: var(--absent);
+      border-color: var(--absent);
+      color: var(--absent-text);
+    }
+
+    .tile.flip {
+      animation: flip 0.3s ease;
+    }
+
+    .tile.pop {
+      animation: pop 0.1s ease;
+    }
+
+    /* ── Keyboard ── */
+    #keyboard {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 0 0 20px;
+      width: 100%;
+    }
+
+    .key-row {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .key {
+      height: 44px;
+      min-width: 32px;
+      padding: 0 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      letter-spacing: 0;
+    }
+
+    .key-wide { min-width: 52px; font-size: 10px; }
+
+    .key:hover { border-color: var(--muted); }
+
+    .key[data-state="correct"] {
+      background: var(--correct-bg);
+      border-color: var(--correct);
+      color: var(--correct);
+    }
+
+    .key[data-state="present"] {
+      background: var(--present-bg);
+      border-color: var(--present);
+      color: var(--present);
+    }
+
+    .key[data-state="absent"] {
+      background: var(--absent);
+      border-color: var(--absent);
+      color: var(--absent-text);
+    }
+
+    /* ── End Panel ── */
+    #end-panel {
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 16px;
+      overflow-y: auto;
+      gap: 12px;
+    }
+
+    #end-panel.hidden { display: none; }
+
+    #end-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+    }
+
+    .end-word-block {
+      text-align: center;
+    }
+
+    .end-word-label {
+      font-size: 9px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    #end-word {
+      font-family: 'Syne', sans-serif;
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--correct);
+      letter-spacing: 6px;
+    }
+
+    #end-site {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    /* ── Stats ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      width: 100%;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 4px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .stat-label {
+      font-size: 8px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+
+    /* ── Distribution ── */
+    .dist-section {
+      width: 100%;
+    }
+
+    .dist-title {
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    #dist-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .dist-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 22px;
+    }
+
+    .dist-label {
+      font-size: 11px;
+      color: var(--muted);
+      width: 10px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .dist-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      padding-left: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--bg);
+      min-width: 22px;
+      transition: width 0.4s ease;
+    }
+
+    /* ── Share Grid ── */
+    #share-grid {
+      font-size: 18px;
+      line-height: 1.3;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+
+    /* ── Share Button ── */
+    #share-btn {
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: var(--radius);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 10px 28px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: opacity 0.15s;
+    }
+
+    #share-btn:hover { opacity: 0.85; }
+
+    /* ── Loading ── */
+    #loading {
+      color: var(--muted);
+      font-size: 11px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    /* ── Animations ── */
+    @keyframes flip {
+      0%   { transform: rotateX(0deg); }
+      50%  { transform: rotateX(-90deg); }
+      100% { transform: rotateX(0deg); }
+    }
+
+    @keyframes pop {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-6px); }
+      40%       { transform: translateX(6px); }
+      60%       { transform: translateX(-4px); }
+      80%       { transform: translateX(4px); }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <h1>TabWord</h1>
+      <span class="tag">Beta</span>
+    </div>
+    <div id="site-label">loading...</div>
+  </header>
+
+  <span id="message" class="hidden"></span>
+  <span id="loading"></span>
+
+  <div id="grid"></div>
+  <div id="keyboard"></div>
+
+  <!-- End Panel (stats + share) -->
+  <div id="end-panel" class="hidden">
+    <div id="end-title"></div>
+
+    <div class="end-word-block">
+      <div class="end-word-label">The word was</div>
+      <div id="end-word"></div>
+      <div id="end-site"></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-num" id="stat-played">0</div>
+        <div class="stat-label">Played</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-winpct">0</div>
+        <div class="stat-label">Win %</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-streak">0</div>
+        <div class="stat-label">Streak</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-best">0</div>
+        <div class="stat-label">Best</div>
+      </div>
+    </div>
+
+    <div class="dist-section">
+      <div class="dist-title">Guess Distribution</div>
+      <div id="dist-bars"></div>
+    </div>
+
+    <div id="share-grid"></div>
+    <button id="share-btn">Copy Result</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
